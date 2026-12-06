@@ -19,6 +19,8 @@ class DayFragment : Fragment() {
     private var carId: Long = 0
     private lateinit var repo: FuelRepository
     private lateinit var adapter: DayAdapter
+    private lateinit var recyclerView: RecyclerView
+    private var isFirstLoad = true // Флаг, чтобы скроллить только при первом открытии
 
     companion object {
         fun newInstance(carId: Long) = DayFragment().apply {
@@ -44,7 +46,8 @@ class DayFragment : Fragment() {
             )
         }
 
-        view.findViewById<RecyclerView>(R.id.recyclerDays).apply {
+        // Сохраняем ссылку на RecyclerView, чтобы потом к ней обращаться
+        recyclerView = view.findViewById<RecyclerView>(R.id.recyclerDays).apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@DayFragment.adapter
         }
@@ -60,7 +63,19 @@ class DayFragment : Fragment() {
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            repo.getDays(carId).collect { adapter.submit(it) }
+            repo.getDays(carId).collect { days ->
+                adapter.submit(days)
+                
+                // Если это первая загрузка данных и список не пустой
+                if (isFirstLoad && days.isNotEmpty()) {
+                    isFirstLoad = false // Отключаем флаг, чтобы при добавлении новых дней не скроллило насильно
+                    
+                    // Используем post, чтобы дождаться окончания layout-прохода
+                    recyclerView.post {
+                        recyclerView.scrollToPosition(days.size - 1) // Скроллим к последнему элементу
+                    }
+                }
+            }
         }
     }
 }
